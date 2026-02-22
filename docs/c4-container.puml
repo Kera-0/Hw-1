@@ -1,0 +1,56 @@
+@startuml C4_Container_Marketplace
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C4 Container Diagram — Marketplace
+
+Person(buyer, "Покупатель", "Просматривает товары, оформляет заказы")
+Person(seller, "Продавец", "Управляет товарами и просматривает заказы")
+
+System_Boundary(marketplace, "Marketplace Platform") {
+
+    Container(api_gateway, "API Gateway", "Nginx / Kong", "Маршрутизация запросов, rate limiting, аутентификация")
+
+    Container(user_service, "User Service", "Python / FastAPI", "Управление пользователями: регистрация, аутентификация, профили, роли")
+    ContainerDb(users_db, "Users DB", "PostgreSQL", "Профили пользователей, роли, аутентификационные данные")
+
+    Container(catalog_feed_service, "Catalog & Feed Service", "Python / FastAPI", "Управление товарным каталогом, персонализированная выдача ленты")
+    ContainerDb(catalog_db, "Catalog DB", "PostgreSQL", "Товары, категории, остатки, история просмотров")
+    ContainerDb(catalog_search, "Search Index", "Elasticsearch", "Полнотекстовый поиск, персонализированная выдача")
+
+    Container(order_payment_service, "Order & Payment Service", "Python / FastAPI", "Оформление заказов, жизненный цикл заказа, расчёт и учёт платежей")
+    ContainerDb(orders_db, "Orders DB", "PostgreSQL", "Заказы, позиции, статусы, транзакции, платежи")
+
+    Container(notification_service, "Notification Service", "Python / FastAPI", "Отправка уведомлений о статусах заказов (email, push)")
+    ContainerDb(notifications_db, "Notifications DB", "PostgreSQL", "Шаблоны, история отправок, настройки каналов")
+
+    ContainerQueue(message_broker, "Message Broker", "RabbitMQ", "Асинхронная доставка событий между сервисами")
+}
+
+System_Ext(payment_gateway, "Внешний платёжный шлюз", "Stripe / YooKassa — процессинг платежей")
+System_Ext(email_provider, "Email-провайдер", "SendGrid / SES — отправка email")
+
+Rel(buyer, api_gateway, "Использует", "HTTPS")
+Rel(seller, api_gateway, "Использует", "HTTPS")
+
+Rel(api_gateway, user_service, "Маршрутизирует", "REST/HTTP")
+Rel(api_gateway, catalog_feed_service, "Маршрутизирует", "REST/HTTP")
+Rel(api_gateway, order_payment_service, "Маршрутизирует", "REST/HTTP")
+
+Rel(user_service, users_db, "Читает/пишет", "SQL")
+Rel(catalog_feed_service, catalog_db, "Читает/пишет", "SQL")
+Rel(catalog_feed_service, catalog_search, "Индексирует/ищет", "HTTP")
+Rel(order_payment_service, orders_db, "Читает/пишет", "SQL")
+Rel(notification_service, notifications_db, "Читает/пишет", "SQL")
+
+Rel(order_payment_service, user_service, "Валидация пользователя", "REST (sync)")
+Rel(order_payment_service, catalog_feed_service, "Проверка товара и цен", "REST (sync)")
+Rel(catalog_feed_service, user_service, "Данные продавца", "REST (sync)")
+
+Rel(order_payment_service, message_broker, "Публикует события", "AMQP")
+Rel(message_broker, notification_service, "Доставляет события", "AMQP")
+Rel(message_broker, catalog_feed_service, "Доставляет события (order.completed)", "AMQP")
+
+Rel(order_payment_service, payment_gateway, "Процессинг платежей", "HTTPS")
+Rel(notification_service, email_provider, "Отправка email", "HTTPS")
+
+@enduml
