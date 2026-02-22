@@ -104,7 +104,7 @@
 
 ## C4 Container-диаграмма
 
-![C4 Container Diagram](docs/c4-container.png)
+![C4 Container Diagram](docs/arc.jpg)
 
 Исходный код диаграммы [docs/c4-container.puml](docs/c4-container.puml)
 
